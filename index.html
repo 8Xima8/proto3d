@@ -1,24 +1,24 @@
 <!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Proto 3D</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1e293b"><link rel="icon" href="icon.svg">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0}
+*{box-sizing:border-box}input,select,textarea{min-width:0;max-width:100%}html,body{overflow-x:hidden;overscroll-behavior:none}body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0}
 header{position:sticky;top:0;background:#1e293b;padding:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 h1{font-size:1.2rem;margin:0;flex:1}input,select,textarea,button{font:inherit;padding:8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0}
 button{background:#f97316;border:none;color:#fff;font-weight:600}button.sec{background:#334155}
 main{padding:12px;max-width:700px;margin:auto}.card{background:#1e293b;border-radius:12px;padding:12px;margin-bottom:10px}
 .card img{max-width:100%;border-radius:8px}.badge{background:#f97316;border-radius:6px;padding:2px 6px;font-size:.8rem}
-form{display:grid;gap:8px}.row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}label{font-size:.85rem;color:#94a3b8}
+form{display:grid;gap:8px}.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}label{font-size:.85rem;color:#94a3b8}
 #form{display:none}.tools{display:flex;gap:6px;margin-bottom:10px}.tools input{flex:1}
 #sk{position:fixed;inset:0;background:#0f172a;z-index:10;display:none;flex-direction:column}
 #sk .bar{display:flex;gap:4px;padding:6px;flex-wrap:wrap;background:#1e293b}#sk .bar button{padding:8px 10px}
 #sk .bar button.on{outline:2px solid #fff}#cv{flex:1;touch-action:none;background:#fff;width:100%}
 .dot{width:28px;height:28px;border-radius:50%;padding:0!important;border:2px solid #334155!important}
 #m3{position:fixed;inset:0;background:#0f172a;z-index:11;display:none;flex-direction:column}#m3 .bar{display:flex;gap:4px;padding:6px;flex-wrap:wrap;background:#1e293b}#m3 .bar button{padding:8px 10px}
-#m3view{flex:1;min-height:0;position:relative}#m3panel{display:none;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;background:#1e293b;font-size:.8rem}#m3panel input{width:100%;padding:6px}#m3panel label{display:flex;flex-direction:column}
+#m3view{flex:1;min-height:0;position:relative}#m3panel{display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px;background:#1e293b;font-size:.8rem}#m3panel input{width:100%;padding:6px}#m3panel label{display:flex;flex-direction:column}
 #m3panel .acts{grid-column:1/-1;display:flex;gap:4px;flex-wrap:wrap}#m3panel .acts button{padding:6px 8px}
 #sc{position:fixed;inset:0;background:#0f172a;z-index:12;display:none;flex-direction:column}#sc .bar{display:flex;gap:4px;padding:6px;flex-wrap:wrap;background:#1e293b;align-items:center}#sc .bar button{padding:8px 10px}#sc .bar button.on{outline:2px solid #fff}
-#scview{flex:1;min-height:0;position:relative}#scp{display:none;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;background:#1e293b;font-size:.8rem}#scp label{display:flex;flex-direction:column}#scp input,#scp select{width:100%;padding:6px}
-</style></head><body>
+#scview{flex:1;min-height:0;position:relative}#scp{display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:6px;background:#1e293b;font-size:.8rem}#scp label{display:flex;flex-direction:column}#scp input,#scp select{width:100%;padding:6px}
+@media (max-width:420px){#sc .bar,#m3 .bar,#sk .bar{gap:3px;padding:4px}#sc .bar button,#m3 .bar button,#sk .bar button{padding:6px 8px;font-size:.85rem}#sc .bar select{padding:5px;font-size:.85rem}}</style></head><body>
 <header><h1>Proto 3D</h1><button id="new">+ Note</button><button id="quick">✏️ Croquis</button><button id="quick3">🧊 3D</button><button id="quicksc">🫧 Sculpture</button><button class="sec" id="exp">Export</button><label style="padding:8px;background:#334155;border-radius:8px;color:#fff;font-weight:600;font-size:1rem">Import<input type="file" id="imp" accept=".json" hidden></label></header>
 <main>
 <div class="card" id="form"><form id="f">
