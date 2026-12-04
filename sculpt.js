@@ -6,13 +6,22 @@ const S=new T.Scene();S.background=new T.Color('#0f172a');
 const cam=new T.PerspectiveCamera(45,1,1,5000);const oc=new OrbitControls(cam,R.domElement);oc.enableDamping=true;
 S.add(new T.HemisphereLight('#fff','#334155',2));const dl=new T.DirectionalLight('#fff',1.8);dl.position.set(150,300,200);S.add(dl);
 const gh=new T.GridHelper(256,25.6,'#475569','#334155');S.add(gh);
-let nx,ny,nz,p,V,mesh=null,map=[],tool='erode',brush=2,mirror=false,undo=[],col='#f97316',onDone=null,run=false;
+let nx,ny,nz,p,V,ox=0,oy=0,mesh=null,map=[],tool='erode',brush=2,mirror=false,undo=[],col='#f97316',onDone=null,run=false;
 const I=(i,j,k)=>i+nx*(j+ny*k),inb=(i,j,k)=>i>=0&&j>=0&&k>=0&&i<nx&&j<ny&&k<nz,on=(i,j,k)=>inb(i,j,k)&&V[I(i,j,k)];
 const exposed=(i,j,k)=>!on(i+1,j,k)||!on(i-1,j,k)||!on(i,j+1,k)||!on(i,j-1,k)||!on(i,j,k+1)||!on(i,j,k-1);
 // voxel (i,j,k) : k = hauteur. Repère three : y vers le haut
-const pos=(i,j,k)=>new T.Vector3((i-(nx-1)/2)*p,k*p+p/2,-(j-(ny-1)/2)*p);
+const pos=(i,j,k)=>new T.Vector3((i+ox)*p,k*p+p/2,-(j+oy)*p);
+// Agrandissement automatique de la grille : la position des billes existantes ne bouge pas
+const MAXN=64;
+function grow(i0,i1,j0,j1,k1){const ax=Math.max(0,-i0),bx=Math.max(0,i1-nx+1),ay=Math.max(0,-j0),by=Math.max(0,j1-ny+1),bz=Math.max(0,k1-nz+1);
+if(!(ax||bx||ay||by||bz))return[0,0];const NX=nx+ax+bx,NY=ny+ay+by,NZ=nz+bz,cap=Math.min(MAXN,Math.floor(256/p));
+if(NX>cap||NY>cap||NZ>cap){toast('Limite atteinte : '+cap+' billes par côté (plateau 256 mm)');return null}
+const W=new Uint8Array(NX*NY*NZ);for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)W[(i+ax)+NX*((j+ay)+NY*k)]=V[I(i,j,k)];
+nx=NX;ny=NY;nz=NZ;ox-=ax;oy-=ay;V=W;reset();return[ax,ay]}
+let tt;function toast(m){const e=$('#sccount');e.textContent=m;clearTimeout(tt);tt=setTimeout(()=>rebuild(),2000)}
+const snap=()=>({V:V.slice(),nx,ny,nz,ox,oy}),restore=u=>{({V,nx,ny,nz,ox,oy}=u);reset();fall.length=0;rebuild()};
 function reset(){if(mesh){S.remove(mesh);mesh.dispose();mesh=null}cap=0}
-function block(shape){reset();V=new Uint8Array(nx*ny*nz);const cx=(nx-1)/2,cy=(ny-1)/2,cz=(nz-1)/2;
+function block(shape){reset();ox=-(nx-1)/2;oy=-(ny-1)/2;V=new Uint8Array(nx*ny*nz);const cx=(nx-1)/2,cy=(ny-1)/2,cz=(nz-1)/2;
 for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const u=(i-cx)/(nx/2),v=(j-cy)/(ny/2),w=(k-cz)/(nz/2);
 V[I(i,j,k)]=shape=='sphere'?(u*u+v*v+w*w<=1.02):shape=='cyl'?(u*u+v*v<=1.02):1}}
 const beadHi=new T.IcosahedronGeometry(1,1),beadLo=new T.IcosahedronGeometry(1,0),mat=new T.MeshStandardMaterial({color:'#f97316',roughness:.5});let cap=0;const M4=new T.Matrix4();
@@ -26,8 +35,13 @@ function hit(e){const r=R.domElement.getBoundingClientRect(),rc=new T.Raycaster(
 // Érosion : seules les billes de la surface au début du trait peuvent tomber (une couche par passage)
 let surf=null;function snapSurface(){surf=new Uint8Array(V.length);for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)if(V[I(i,j,k)]&&exposed(i,j,k))surf[I(i,j,k)]=1}
 function apply(h){const [i0,j0,k0]=map[h.instanceId];let c=[i0,j0,k0],val=0,ch=false;
-if(tool=='add'){const n=h.face.normal.clone();const d=[Math.round(n.x),-Math.round(n.z),Math.round(n.y)];c=[i0+d[0],j0+d[1],k0+d[2]];val=1}
-const b=brush-1,pts=[c];if(mirror)pts.push([nx-1-c[0],c[1],c[2]]);
+if(tool=='add'){const n=h.point.clone().sub(pos(i0,j0,k0)).normalize();let d=null,best=-2;
+// côté libre le plus proche du point touché (repère voxel : x, -z, y)
+for(const q of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){if(on(i0+q[0],j0+q[1],k0+q[2])||k0+q[2]<0)continue;const sc=q[0]*n.x-q[1]*n.z+q[2]*n.y;if(sc>best){best=sc;d=q}}
+if(!d)return;c=[i0+d[0],j0+d[1],k0+d[2]];val=1}
+const b=brush-1,pts=[c];if(mirror)pts.push([Math.round(-c[0]-2*ox),c[1],c[2]]);
+if(val==1){let i0=1e9,i1=-1e9,j0=1e9,j1=-1e9,k1=-1e9;pts.forEach(([ci,cj,ck])=>{i0=Math.min(i0,ci-b);i1=Math.max(i1,ci+b);j0=Math.min(j0,cj-b);j1=Math.max(j1,cj+b);k1=Math.max(k1,ck+b)});
+const g=grow(i0,i1,j0,j1,k1);if(!g)return;if(g[0]||g[1])pts.forEach(q=>{q[0]+=g[0];q[1]+=g[1]})}
 pts.forEach(([ci,cj,ck])=>{for(let k=ck-b;k<=ck+b;k++)for(let j=cj-b;j<=cj+b;j++)for(let i=ci-b;i<=ci+b;i++){if(!inb(i,j,k))continue;if((i-ci)**2+(j-cj)**2+(k-ck)**2>b*b+.5)continue;const n=I(i,j,k);
 if(val==0){if(V[n]&&surf&&surf[n]){V[n]=0;ch=true}}else if(!V[n]){V[n]=1;ch=true}}});
 if(ch)dirty=true}
@@ -46,22 +60,22 @@ fall.forEach((f,n)=>{const s=r*Math.max(0,Math.min(1,(1.6-f.t)/.5));M4.makeScale
 let painting=false,last=0,lp=null,sp=null,t0=0,fingers=new Set(),lazy=14;
 let dirty=false;function paintAt(x,y){const h=hit({clientX:x,clientY:y});if(h){apply(h);if(dirty){dirty=false;if(tool=='erode')gravity();rebuild()}}}
 function stroke(a,b){const d=Math.hypot(b[0]-a[0],b[1]-a[1]),st=Math.max(1,Math.ceil(d/8));for(let n=1;n<=st;n++)paintAt(a[0]+(b[0]-a[0])*n/st,a[1]+(b[1]-a[1])*n/st)}
-R.domElement.addEventListener('pointerdown',e=>{fingers.add(e.pointerId);if(fingers.size>1){if(painting&&e.timeStamp-t0<600&&undo.length){V=undo.pop();fall.length=0;rebuild()}painting=false;return}
-if(tool=='orbit')return;undo.push(V.slice());if(undo.length>30)undo.shift();snapSurface();painting=true;t0=e.timeStamp;sp=[e.clientX,e.clientY];lp=sp.slice();paintAt(...sp)});
+R.domElement.addEventListener('pointerdown',e=>{fingers.add(e.pointerId);if(fingers.size>1){if(painting&&e.timeStamp-t0<600&&undo.length)restore(undo.pop());painting=false;return}
+if(tool=='orbit')return;undo.push(snap());if(undo.length>30)undo.shift();snapSurface();painting=true;t0=e.timeStamp;sp=[e.clientX,e.clientY];lp=sp.slice();paintAt(...sp)});
 // Lissage « pinceau paresseux » : le point de travail suit le doigt à distance fixe, ce qui gomme les tremblements
 R.domElement.addEventListener('pointermove',e=>{if(!painting||fingers.size>1)return;const raw=[e.clientX,e.clientY];
 if(lazy){const dx=raw[0]-sp[0],dy=raw[1]-sp[1],d=Math.hypot(dx,dy);if(d>lazy){const k=(d-lazy)/d;sp=[sp[0]+dx*k,sp[1]+dy*k]}}else sp=raw;
 const t=performance.now();if(t-last<30)return;last=t;stroke(lp,sp);lp=sp.slice()});
-const up=e=>{fingers.delete(e.pointerId);if(!fingers.size){if(painting&&lp&&sp)stroke(lp,sp);painting=false;surf=null}};['pointerup','pointercancel'].forEach(t=>R.domElement.addEventListener(t,up));
+const up=e=>{fingers.delete(e.pointerId);if(!fingers.size){if(painting&&lp&&sp&&Math.hypot(sp[0]-lp[0],sp[1]-lp[1])>1)stroke(lp,sp);painting=false;surf=null}};['pointerup','pointercancel'].forEach(t=>R.domElement.addEventListener(t,up));
 function setTool(t){tool=t;document.querySelectorAll('#sc [data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool==t));
 if(t=='orbit'){oc.touches.ONE=T.TOUCH.ROTATE;oc.mouseButtons.LEFT=T.MOUSE.ROTATE}else{oc.touches.ONE=null;oc.mouseButtons.LEFT=null}}
 document.querySelectorAll('#sc [data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
 document.querySelectorAll('#sc [data-brush]').forEach(b=>b.onclick=()=>{brush=+b.dataset.brush;document.querySelectorAll('#sc [data-brush]').forEach(x=>x.classList.toggle('on',x==b))});
 $('#sclazy').onclick=()=>{lazy={0:14,14:30,30:0}[lazy];$('#sclazy').textContent='Lissage : '+{0:'non',14:'doux',30:'fort'}[lazy]};
 $('#scmirror').onclick=()=>{mirror=!mirror;$('#scmirror').textContent='Miroir X : '+(mirror?'oui':'non')};
-$('#scundo').onclick=()=>{if(undo.length){V=undo.pop();fall.length=0;rebuild()}};
+$('#scundo').onclick=()=>{if(undo.length)restore(undo.pop())};
 $('#sccol').oninput=e=>{col=e.target.value;mat.color.set(col)};
-$('#scparams').onclick=()=>{const q=$('#scp');q.style.display=q.style.display=='grid'?'none':'grid';size()};
+$('#scparams').onclick=()=>{['nx','ny','nz','p'].forEach(k=>$('#sc_'+k).value=({nx,ny,nz,p})[k]);const q=$('#scp');q.style.display=q.style.display=='grid'?'none':'grid';size()};
 $('#scnew').onclick=()=>{if(!confirm('Recréer le bloc ? Les modifications seront perdues.'))return;nx=lim($('#sc_nx').value);ny=lim($('#sc_ny').value);nz=lim($('#sc_nz').value);p=Math.max(.4,+$('#sc_p').value||2);undo=[];block($('#sc_shape').value);rebuild();frame();$('#scp').style.display='none';size()};
 const lim=v=>Math.min(40,Math.max(2,Math.round(+v)||16));
 // Export STL binaire, Z vers le haut (pour Bambu Studio)
@@ -84,14 +98,14 @@ const unpack=(b64,len)=>{const s=atob(b64),v=new Uint8Array(len);for(let n=0;n<l
 function thumb(){const box=new T.Box3().setFromObject(mesh),c=box.getCenter(new T.Vector3()),r=Math.max(box.getSize(new T.Vector3()).length()/2,5);
 const tc=new T.PerspectiveCamera(40,4/3,1,5000);tc.position.copy(c).add(new T.Vector3(1,.8,1.1).normalize().multiplyScalar(r/Math.sin(T.MathUtils.degToRad(17))));tc.lookAt(c);
 const pr=R.getPixelRatio();R.setPixelRatio(1);R.setSize(640,480,false);R.render(S,tc);const u=R.domElement.toDataURL('image/jpeg',.8);R.setPixelRatio(pr);size();return u}
-$('#scok').onclick=()=>{const d={nx,ny,nz,p,c:col,v:pack(),img:thumb()};close();onDone&&onDone(d)};
+$('#scok').onclick=()=>{const d={nx,ny,nz,ox,oy,p,c:col,v:pack(),img:thumb()};close();onDone&&onDone(d)};
 $('#scx').onclick=()=>close();
 function size(){const r=wrap.getBoundingClientRect();if(!r.width||!r.height)return;R.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix()}
 new ResizeObserver(size).observe(wrap);
 let lt=performance.now();function loop(){if(!run)return;const now=performance.now(),dt=Math.min(.05,(now-lt)/1000);lt=now;stepFall(dt);oc.update();R.render(S,cam);requestAnimationFrame(loop)}
 function close(back){run=false;$('#sc').style.display='none';if(!back&&history.state?.sc)history.back()}
 addEventListener('popstate',()=>{if($('#sc').style.display=='flex')close(true)});
-function load(d){nx=d?.nx||16;ny=d?.ny||16;nz=d?.nz||16;p=d?.p||3;col=d?.c||'#f97316';$('#sccol').value=col;reset();V=d?.v?unpack(d.v,nx*ny*nz):null;if(!V)block('cube');
+function load(d){nx=d?.nx||16;ny=d?.ny||16;nz=d?.nz||16;p=d?.p||3;col=d?.c||'#f97316';$('#sccol').value=col;reset();ox=d?.ox??-(nx-1)/2;oy=d?.oy??-(ny-1)/2;V=d?.v?unpack(d.v,nx*ny*nz):null;if(!V)block('cube');
 ['nx','ny','nz','p'].forEach(k=>$('#sc_'+k).value=({nx,ny,nz,p})[k]);undo=[];rebuild();frame()}
 export function open(d,cb){onDone=cb;$('#sc').style.display='flex';history.pushState({sc:1},'');size();load(d);setTool('erode');run=true;loop()}
 export function stlFrom(d,name,kind){load(d);stl(kind||'bille',name)}
