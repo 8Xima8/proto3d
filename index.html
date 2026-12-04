@@ -16,8 +16,10 @@ form{display:grid;gap:8px}.row{display:grid;grid-template-columns:repeat(3,1fr);
 #m3{position:fixed;inset:0;background:#0f172a;z-index:11;display:none;flex-direction:column}#m3 .bar{display:flex;gap:4px;padding:6px;flex-wrap:wrap;background:#1e293b}#m3 .bar button{padding:8px 10px}
 #m3view{flex:1;min-height:0;position:relative}#m3panel{display:none;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;background:#1e293b;font-size:.8rem}#m3panel input{width:100%;padding:6px}#m3panel label{display:flex;flex-direction:column}
 #m3panel .acts{grid-column:1/-1;display:flex;gap:4px;flex-wrap:wrap}#m3panel .acts button{padding:6px 8px}
+#sc{position:fixed;inset:0;background:#0f172a;z-index:12;display:none;flex-direction:column}#sc .bar{display:flex;gap:4px;padding:6px;flex-wrap:wrap;background:#1e293b;align-items:center}#sc .bar button{padding:8px 10px}#sc .bar button.on{outline:2px solid #fff}
+#scview{flex:1;min-height:0;position:relative}#scp{display:none;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;background:#1e293b;font-size:.8rem}#scp label{display:flex;flex-direction:column}#scp input,#scp select{width:100%;padding:6px}
 </style></head><body>
-<header><h1>Proto 3D</h1><button id="new">+ Note</button><button id="quick">✏️ Croquis</button><button id="quick3">🧊 3D</button><button class="sec" id="exp">Export</button><label style="padding:8px;background:#334155;border-radius:8px;color:#fff;font-weight:600;font-size:1rem">Import<input type="file" id="imp" accept=".json" hidden></label></header>
+<header><h1>Proto 3D</h1><button id="new">+ Note</button><button id="quick">✏️ Croquis</button><button id="quick3">🧊 3D</button><button id="quicksc">🫧 Sculpture</button><button class="sec" id="exp">Export</button><label style="padding:8px;background:#334155;border-radius:8px;color:#fff;font-weight:600;font-size:1rem">Import<input type="file" id="imp" accept=".json" hidden></label></header>
 <main>
 <div class="card" id="form"><form id="f">
 <input name="name" placeholder="Nom de l'objet" required><input name="version" placeholder="Version (v1)">
@@ -26,7 +28,7 @@ form{display:grid;gap:8px}.row{display:grid;grid-template-columns:repeat(3,1fr);
 <label>Dimensions X / Y / Z (mm)</label><div class="row"><input name="x" type="number" step="any" placeholder="X"><input name="y" type="number" step="any" placeholder="Y"><input name="z" type="number" step="any" placeholder="Z"></div>
 <label>Couche (mm) / Remplissage (%) / Tolérance (mm)</label><div class="row"><input name="layer" type="number" step="any"><input name="infill" type="number"><input name="tol" type="number" step="any"></div>
 <textarea name="notes" rows="4" placeholder="Problèmes, correctifs, idées…"></textarea>
-<button type="button" class="sec" id="draw">✏️ Dessiner un croquis</button><img id="skprev" style="max-width:160px;background:#fff;border-radius:8px"><button type="button" class="sec" id="model">🧊 Modèle 3D</button><img id="m3prev" style="max-width:160px;border-radius:8px"><input type="file" id="photo" accept="image/*" capture="environment"><img id="prev" style="max-width:120px">
+<button type="button" class="sec" id="draw">✏️ Dessiner un croquis</button><img id="skprev" style="max-width:160px;background:#fff;border-radius:8px"><button type="button" class="sec" id="model">🧊 Modèle 3D</button><img id="m3prev" style="max-width:160px;border-radius:8px"><button type="button" class="sec" id="sculptb">🫧 Sculpture en billes</button><img id="scprev" style="max-width:160px;border-radius:8px"><input type="file" id="photo" accept="image/*" capture="environment"><img id="prev" style="max-width:120px">
 <div style="display:flex;gap:6px"><button>Enregistrer</button><button type="button" class="sec" id="cancel">Annuler</button></div></form></div>
 <div class="tools"><input id="q" placeholder="Rechercher…"><select id="fs"><option value="">Tous</option><option>Idée</option><option>Modélisation</option><option>À imprimer</option><option>Imprimé</option><option>À corriger</option><option>Validé</option></select></div>
 <div id="list"></div></main>
@@ -44,19 +46,28 @@ form{display:grid;gap:8px}.row{display:grid;grid-template-columns:repeat(3,1fr);
 <label>Largeur<input id="m3_w" type="number" step="1"></label><label>Profondeur<input id="m3_d" type="number" step="1"></label><label>Hauteur<input id="m3_h" type="number" step="1"></label><label>Rot. Z°<input id="m3_rz" type="number" step="15"></label>
 <label>Rot. X°<input id="m3_rx" type="number" step="15"></label>
 <div class="acts"><button class="sec" data-nudge="x:-5">X−</button><button class="sec" data-nudge="x:5">X+</button><button class="sec" data-nudge="y:-5">Y−</button><button class="sec" data-nudge="y:5">Y+</button><button class="sec" data-nudge="z:-5">Z−</button><button class="sec" data-nudge="z:5">Z+</button><button class="sec" data-nudge="rz:15">↻15°</button><button class="sec" id="m3drop">Au sol</button><button class="sec" id="m3dup">Dupliquer</button><button class="sec" id="m3del">Supprimer</button></div></div></div>
+<div id="sc"><div class="bar">
+<button data-tool="erode">⛏ Éroder</button><button data-tool="add">➕ Ajouter</button><button data-tool="orbit">✋ Tourner</button>
+<button class="sec" data-brush="1">S</button><button class="sec on" data-brush="2">M</button><button class="sec" data-brush="3">L</button>
+<button class="sec" id="scmirror">Miroir X : non</button><button class="sec" id="scundo">↶</button><input type="color" id="sccol" style="width:40px;padding:2px">
+<button class="sec" id="scparams">Bloc…</button><select id="sckind"><option value="bille">STL billes</option><option value="cube">STL cubes</option></select><button class="sec" id="scstl">STL</button>
+<button id="scok">Valider</button><button class="sec" id="scx">✕</button><small id="sccount" style="color:#94a3b8"></small></div>
+<div id="scp"><label>Billes X<input id="sc_nx" type="number" min="2" max="40"></label><label>Billes Y<input id="sc_ny" type="number" min="2" max="40"></label><label>Billes Z<input id="sc_nz" type="number" min="2" max="40"></label>
+<label>Diamètre bille (mm)<input id="sc_p" type="number" step="0.5" min="0.4"></label><label>Forme de départ<select id="sc_shape"><option value="cube">Bloc</option><option value="cyl">Cylindre</option><option value="sphere">Sphère</option></select></label><label>&nbsp;<button type="button" id="scnew">Recréer</button></label></div>
+<div id="scview"></div><small style="padding:4px 8px;color:#94a3b8;background:#1e293b">1 doigt : sculpter · 2 doigts : tourner / zoomer</small></div>
 <script>
-const K='proto3d-notes';let notes=JSON.parse(localStorage.getItem(K)||'[]'),edit=null,photo='',sketch='',model=null;
+const K='proto3d-notes';let notes=JSON.parse(localStorage.getItem(K)||'[]'),edit=null,photo='',sketch='',model=null,sculpt=null;
 const $=s=>document.querySelector(s),f=$('#f'),save=()=>localStorage.setItem(K,JSON.stringify(notes));
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function show(n){$('#form').style.display='block';f.reset();edit=n?n.id:null;photo=n?.photo||'';$('#prev').src=photo;sketch=n?.sketch||'';$('#skprev').src=sketch;$('#skprev').style.display=sketch?'':'none';model=n?.model||null;$('#m3prev').src=model?.img||'';$('#m3prev').style.display=model?'':'none';if(n)for(const k in n)if(f[k])f[k].value=n[k];scrollTo(0,0)}
+function show(n){$('#form').style.display='block';f.reset();edit=n?n.id:null;photo=n?.photo||'';$('#prev').src=photo;sketch=n?.sketch||'';$('#skprev').src=sketch;$('#skprev').style.display=sketch?'':'none';model=n?.model||null;sculpt=n?.sculpt||null;$('#scprev').src=sculpt?.img||'';$('#scprev').style.display=sculpt?'':'none';$('#m3prev').src=model?.img||'';$('#m3prev').style.display=model?'':'none';if(n)for(const k in n)if(f[k])f[k].value=n[k];scrollTo(0,0)}
 $('#new').onclick=()=>show();$('#cancel').onclick=()=>$('#form').style.display='none';
 $('#photo').onchange=e=>{const file=e.target.files[0];if(!file)return;const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,800/Math.max(img.width,img.height));c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.7);$('#prev').src=photo};img.src=URL.createObjectURL(file)};
-f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));d.photo=photo;d.sketch=sketch;d.model=model;d.date=new Date().toLocaleString('fr-FR');
+f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));d.photo=photo;d.sketch=sketch;d.model=model;d.sculpt=sculpt;d.date=new Date().toLocaleString('fr-FR');
 if(edit){d.id=edit;notes=notes.map(n=>n.id==edit?d:n)}else{d.id=Date.now();notes.unshift(d)}
 try{save()}catch{alert('Stockage plein : exporte et supprime des photos.');return}$('#form').style.display='none';render()};
 const meta=n=>[n.mat,(n.x||n.y||n.z)&&`${n.x||'?'}×${n.y||'?'}×${n.z||'?'} mm`,n.layer&&`couche ${n.layer} mm`,n.infill&&`${n.infill}%`,n.tol&&`tol ${n.tol} mm`,n.tags,n.date].filter(Boolean).join(' · ');
 function render(){const q=$('#q').value.toLowerCase(),fs=$('#fs').value;
-$('#list').innerHTML=notes.filter(n=>(!fs||n.status==fs)&&JSON.stringify([n.name,n.tags,n.notes,n.mat]).toLowerCase().includes(q)).map(n=>`<div class="card"><b>${esc(n.name)}</b> ${esc(n.version)} <span class="badge">${esc(n.status)}</span><br><small>${esc(meta(n))}</small><p style="white-space:pre-wrap">${esc(n.notes)}</p>${n.model?`<img src="${n.model.img}"><br><small>Modèle 3D : ${n.model.shapes.length} forme(s)</small> <button class="sec" onclick="stl(${n.id})">STL</button><br>`:''}${n.sketch?`<img src="${n.sketch}" style="background:#fff">`:''}${n.photo?`<img src="${n.photo}">`:''}<div style="display:flex;gap:6px"><button class="sec" onclick="show(notes.find(x=>x.id==${n.id}))">Modifier</button><button class="sec" onclick="if(confirm('Supprimer ?')){notes=notes.filter(x=>x.id!=${n.id});save();render()}">Supprimer</button></div></div>`).join('')||'<p>Aucune note.</p>'}
+$('#list').innerHTML=notes.filter(n=>(!fs||n.status==fs)&&JSON.stringify([n.name,n.tags,n.notes,n.mat]).toLowerCase().includes(q)).map(n=>`<div class="card"><b>${esc(n.name)}</b> ${esc(n.version)} <span class="badge">${esc(n.status)}</span><br><small>${esc(meta(n))}</small><p style="white-space:pre-wrap">${esc(n.notes)}</p>${n.sculpt?`<img src="${n.sculpt.img}"><br><small>Sculpture : ${n.sculpt.nx}×${n.sculpt.ny}×${n.sculpt.nz} billes de ${n.sculpt.p} mm</small> <button class="sec" onclick="stlsc(${n.id},'bille')">STL billes</button> <button class="sec" onclick="stlsc(${n.id},'cube')">STL cubes</button><br>`:''}${n.model?`<img src="${n.model.img}"><br><small>Modèle 3D : ${n.model.shapes.length} forme(s)</small> <button class="sec" onclick="stl(${n.id})">STL</button><br>`:''}${n.sketch?`<img src="${n.sketch}" style="background:#fff">`:''}${n.photo?`<img src="${n.photo}">`:''}<div style="display:flex;gap:6px"><button class="sec" onclick="show(notes.find(x=>x.id==${n.id}))">Modifier</button><button class="sec" onclick="if(confirm('Supprimer ?')){notes=notes.filter(x=>x.id!=${n.id});save();render()}">Supprimer</button></div></div>`).join('')||'<p>Aucune note.</p>'}
 $('#q').oninput=$('#fs').onchange=render;
 $('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(notes)],{type:'application/json'}));a.download='proto3d-'+new Date().toISOString().slice(0,10)+'.json';a.click()};
 $('#imp').onchange=e=>{const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);const ids=new Set(notes.map(n=>n.id));notes=notes.concat(d.filter(n=>!ids.has(n.id)));save();render()}catch{alert('Fichier invalide')}};r.readAsText(e.target.files[0])};
@@ -94,5 +105,11 @@ const M3=()=>import('./modeler.js');
 function open3(){M3().then(m=>m.open(model,d=>{model=d.shapes.length?d:null;$('#m3prev').src=model?.img||'';$('#m3prev').style.display=model?'':'none'})).catch(e=>alert('Modeleur indisponible : '+e.message))}
 $('#model').onclick=open3;$('#quick3').onclick=()=>{show();f.name.value='Modèle '+new Date().toLocaleDateString('fr-FR');open3()};
 window.stl=id=>{const n=notes.find(x=>x.id==id);M3().then(m=>m.stlFrom(n.model,n.name))};
+
+// ---- Sculpture en billes ----
+const SC=()=>import('./sculpt.js');
+function openSc(){SC().then(m=>m.open(sculpt,d=>{sculpt=d;$('#scprev').src=d.img;$('#scprev').style.display=''})).catch(e=>alert('Sculpture indisponible : '+e.message))}
+$('#sculptb').onclick=openSc;$('#quicksc').onclick=()=>{show();f.name.value='Sculpture '+new Date().toLocaleDateString('fr-FR');openSc()};
+window.stlsc=(id,k)=>{const n=notes.find(x=>x.id==id);SC().then(m=>m.stlFrom(n.sculpt,n.name,k))};
 render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
