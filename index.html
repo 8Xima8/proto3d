@@ -13,8 +13,11 @@ form{display:grid;gap:8px}.row{display:grid;grid-template-columns:repeat(3,1fr);
 #sk .bar{display:flex;gap:4px;padding:6px;flex-wrap:wrap;background:#1e293b}#sk .bar button{padding:8px 10px}
 #sk .bar button.on{outline:2px solid #fff}#cv{flex:1;touch-action:none;background:#fff;width:100%}
 .dot{width:28px;height:28px;border-radius:50%;padding:0!important;border:2px solid #334155!important}
+#m3{position:fixed;inset:0;background:#0f172a;z-index:11;display:none;flex-direction:column}#m3 .bar{display:flex;gap:4px;padding:6px;flex-wrap:wrap;background:#1e293b}#m3 .bar button{padding:8px 10px}
+#m3view{flex:1;min-height:0;position:relative}#m3panel{display:none;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;background:#1e293b;font-size:.8rem}#m3panel input{width:100%;padding:6px}#m3panel label{display:flex;flex-direction:column}
+#m3panel .acts{grid-column:1/-1;display:flex;gap:4px;flex-wrap:wrap}#m3panel .acts button{padding:6px 8px}
 </style></head><body>
-<header><h1>Proto 3D</h1><button id="new">+ Note</button><button id="quick">✏️ Croquis</button><button class="sec" id="exp">Export</button><label style="padding:8px;background:#334155;border-radius:8px;color:#fff">Import<input type="file" id="imp" accept=".json" hidden></label></header>
+<header><h1>Proto 3D</h1><button id="new">+ Note</button><button id="quick">✏️ Croquis</button><button id="quick3">🧊 3D</button><button class="sec" id="exp">Export</button><label style="padding:8px;background:#334155;border-radius:8px;color:#fff;font-weight:600;font-size:1rem">Import<input type="file" id="imp" accept=".json" hidden></label></header>
 <main>
 <div class="card" id="form"><form id="f">
 <input name="name" placeholder="Nom de l'objet" required><input name="version" placeholder="Version (v1)">
@@ -23,7 +26,7 @@ form{display:grid;gap:8px}.row{display:grid;grid-template-columns:repeat(3,1fr);
 <label>Dimensions X / Y / Z (mm)</label><div class="row"><input name="x" type="number" step="any" placeholder="X"><input name="y" type="number" step="any" placeholder="Y"><input name="z" type="number" step="any" placeholder="Z"></div>
 <label>Couche (mm) / Remplissage (%) / Tolérance (mm)</label><div class="row"><input name="layer" type="number" step="any"><input name="infill" type="number"><input name="tol" type="number" step="any"></div>
 <textarea name="notes" rows="4" placeholder="Problèmes, correctifs, idées…"></textarea>
-<button type="button" class="sec" id="draw">✏️ Dessiner un croquis</button><img id="skprev" style="max-width:160px;background:#fff;border-radius:8px"><input type="file" id="photo" accept="image/*" capture="environment"><img id="prev" style="max-width:120px">
+<button type="button" class="sec" id="draw">✏️ Dessiner un croquis</button><img id="skprev" style="max-width:160px;background:#fff;border-radius:8px"><button type="button" class="sec" id="model">🧊 Modèle 3D</button><img id="m3prev" style="max-width:160px;border-radius:8px"><input type="file" id="photo" accept="image/*" capture="environment"><img id="prev" style="max-width:120px">
 <div style="display:flex;gap:6px"><button>Enregistrer</button><button type="button" class="sec" id="cancel">Annuler</button></div></form></div>
 <div class="tools"><input id="q" placeholder="Rechercher…"><select id="fs"><option value="">Tous</option><option>Idée</option><option>Modélisation</option><option>À imprimer</option><option>Imprimé</option><option>À corriger</option><option>Validé</option></select></div>
 <div id="list"></div></main>
@@ -31,46 +34,65 @@ form{display:grid;gap:8px}.row{display:grid;grid-template-columns:repeat(3,1fr);
 <button data-t="pen" class="on">Stylo</button><button data-t="line">Ligne</button><button data-t="rect">Rect</button><button data-t="circle">Cercle</button><button data-t="eraser">Gomme</button>
 <button class="dot" data-c="#111" style="background:#111"></button><button class="dot" data-c="#f97316" style="background:#f97316"></button><button class="dot" data-c="#2563eb" style="background:#2563eb"></button><button class="dot" data-c="#dc2626" style="background:#dc2626"></button>
 <select id="sz"><option value="2">Fin</option><option value="4" selected>Moyen</option><option value="10">Épais</option></select>
-<button class="sec" id="grid">Grille</button><button class="sec" id="undo">↶</button><button class="sec" id="redo">↷</button><button class="sec" id="clr">Effacer</button>
+<button class="sec" id="grid">Grille : carrée</button><button class="sec" id="snap">Aimant : oui</button><button class="sec" id="undo">↶</button><button class="sec" id="redo">↷</button><button class="sec" id="clr">Effacer</button>
 <button id="skok">Valider</button><button class="sec" id="skx">✕</button></div><canvas id="cv"></canvas></div>
+<div id="m3"><div class="bar"><button data-add="cube">Cube</button><button data-add="cyl">Cylindre</button><button data-add="sphere">Sphère</button><button data-add="cone">Cône</button><button data-add="tube">Tube</button>
+<button class="sec" id="m3view_reset">Vue</button><button class="sec" id="m3stl">STL</button><button id="m3ok">Valider</button><button class="sec" id="m3x">✕</button></div>
+<div id="m3view"></div>
+<div id="m3panel"><b id="m3name" style="grid-column:1/-1"></b>
+<label>X mm<input id="m3_x" type="number" step="1"></label><label>Y mm<input id="m3_y" type="number" step="1"></label><label>Z (base)<input id="m3_z" type="number" step="1"></label><label>Couleur<input id="m3_c" type="color"></label>
+<label>Largeur<input id="m3_w" type="number" step="1"></label><label>Profondeur<input id="m3_d" type="number" step="1"></label><label>Hauteur<input id="m3_h" type="number" step="1"></label><label>Rot. Z°<input id="m3_rz" type="number" step="15"></label>
+<label>Rot. X°<input id="m3_rx" type="number" step="15"></label>
+<div class="acts"><button class="sec" data-nudge="x:-5">X−</button><button class="sec" data-nudge="x:5">X+</button><button class="sec" data-nudge="y:-5">Y−</button><button class="sec" data-nudge="y:5">Y+</button><button class="sec" data-nudge="z:-5">Z−</button><button class="sec" data-nudge="z:5">Z+</button><button class="sec" data-nudge="rz:15">↻15°</button><button class="sec" id="m3drop">Au sol</button><button class="sec" id="m3dup">Dupliquer</button><button class="sec" id="m3del">Supprimer</button></div></div></div>
 <script>
-const K='proto3d-notes';let notes=JSON.parse(localStorage.getItem(K)||'[]'),edit=null,photo='',sketch='';
+const K='proto3d-notes';let notes=JSON.parse(localStorage.getItem(K)||'[]'),edit=null,photo='',sketch='',model=null;
 const $=s=>document.querySelector(s),f=$('#f'),save=()=>localStorage.setItem(K,JSON.stringify(notes));
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function show(n){$('#form').style.display='block';f.reset();edit=n?n.id:null;photo=n?.photo||'';$('#prev').src=photo;sketch=n?.sketch||'';$('#skprev').src=sketch;$('#skprev').style.display=sketch?'':'none';if(n)for(const k in n)if(f[k])f[k].value=n[k];scrollTo(0,0)}
+function show(n){$('#form').style.display='block';f.reset();edit=n?n.id:null;photo=n?.photo||'';$('#prev').src=photo;sketch=n?.sketch||'';$('#skprev').src=sketch;$('#skprev').style.display=sketch?'':'none';model=n?.model||null;$('#m3prev').src=model?.img||'';$('#m3prev').style.display=model?'':'none';if(n)for(const k in n)if(f[k])f[k].value=n[k];scrollTo(0,0)}
 $('#new').onclick=()=>show();$('#cancel').onclick=()=>$('#form').style.display='none';
 $('#photo').onchange=e=>{const file=e.target.files[0];if(!file)return;const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,800/Math.max(img.width,img.height));c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.7);$('#prev').src=photo};img.src=URL.createObjectURL(file)};
-f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));d.photo=photo;d.sketch=sketch;d.date=new Date().toLocaleString('fr-FR');
+f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));d.photo=photo;d.sketch=sketch;d.model=model;d.date=new Date().toLocaleString('fr-FR');
 if(edit){d.id=edit;notes=notes.map(n=>n.id==edit?d:n)}else{d.id=Date.now();notes.unshift(d)}
 try{save()}catch{alert('Stockage plein : exporte et supprime des photos.');return}$('#form').style.display='none';render()};
+const meta=n=>[n.mat,(n.x||n.y||n.z)&&`${n.x||'?'}×${n.y||'?'}×${n.z||'?'} mm`,n.layer&&`couche ${n.layer} mm`,n.infill&&`${n.infill}%`,n.tol&&`tol ${n.tol} mm`,n.tags,n.date].filter(Boolean).join(' · ');
 function render(){const q=$('#q').value.toLowerCase(),fs=$('#fs').value;
-$('#list').innerHTML=notes.filter(n=>(!fs||n.status==fs)&&JSON.stringify([n.name,n.tags,n.notes,n.mat]).toLowerCase().includes(q)).map(n=>`<div class="card"><b>${esc(n.name)}</b> ${esc(n.version)} <span class="badge">${esc(n.status)}</span><br><small>${esc(n.mat)} · ${esc(n.x)}×${esc(n.y)}×${esc(n.z)} mm · couche ${esc(n.layer)} · ${esc(n.infill)}% · tol ${esc(n.tol)} · ${esc(n.tags)} · ${esc(n.date)}</small><p style="white-space:pre-wrap">${esc(n.notes)}</p>${n.sketch?`<img src="${n.sketch}" style="background:#fff">`:''}${n.photo?`<img src="${n.photo}">`:''}<div style="display:flex;gap:6px"><button class="sec" onclick="show(notes.find(x=>x.id==${n.id}))">Modifier</button><button class="sec" onclick="if(confirm('Supprimer ?')){notes=notes.filter(x=>x.id!=${n.id});save();render()}">Supprimer</button></div></div>`).join('')||'<p>Aucune note.</p>'}
+$('#list').innerHTML=notes.filter(n=>(!fs||n.status==fs)&&JSON.stringify([n.name,n.tags,n.notes,n.mat]).toLowerCase().includes(q)).map(n=>`<div class="card"><b>${esc(n.name)}</b> ${esc(n.version)} <span class="badge">${esc(n.status)}</span><br><small>${esc(meta(n))}</small><p style="white-space:pre-wrap">${esc(n.notes)}</p>${n.model?`<img src="${n.model.img}"><br><small>Modèle 3D : ${n.model.shapes.length} forme(s)</small> <button class="sec" onclick="stl(${n.id})">STL</button><br>`:''}${n.sketch?`<img src="${n.sketch}" style="background:#fff">`:''}${n.photo?`<img src="${n.photo}">`:''}<div style="display:flex;gap:6px"><button class="sec" onclick="show(notes.find(x=>x.id==${n.id}))">Modifier</button><button class="sec" onclick="if(confirm('Supprimer ?')){notes=notes.filter(x=>x.id!=${n.id});save();render()}">Supprimer</button></div></div>`).join('')||'<p>Aucune note.</p>'}
 $('#q').oninput=$('#fs').onchange=render;
 $('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(notes)],{type:'application/json'}));a.download='proto3d-'+new Date().toISOString().slice(0,10)+'.json';a.click()};
 $('#imp').onchange=e=>{const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);const ids=new Set(notes.map(n=>n.id));notes=notes.concat(d.filter(n=>!ids.has(n.id)));save();render()}catch{alert('Fichier invalide')}};r.readAsText(e.target.files[0])};
 
 // ---- Croquis ----
-const cv=$('#cv'),cx=cv.getContext('2d');let strokes=[],redo=[],cur=null,tool='pen',col='#111',grid=true,bg=null,DPR=devicePixelRatio||1;
+const cv=$('#cv'),cx=cv.getContext('2d');let strokes=[],redo=[],cur=null,tool='pen',col='#111',gm='sq',GM={sq:'Grille : carrée',iso:'Grille : isométrique',none:'Grille : aucune'},bg=null,DPR=devicePixelRatio||1;
 function fit(){const r=cv.getBoundingClientRect();cv.width=r.width*DPR;cv.height=r.height*DPR;draw()}
-function paintGrid(c,w,h){c.strokeStyle='#e2e8f0';c.lineWidth=1;const g=20*DPR;for(let x=0;x<w;x+=g){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke()}for(let y=0;y<h;y+=g){c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke()}}
+function paintGrid(c,w,h,m){const g=20*DPR;c.lineWidth=1;c.strokeStyle='#e2e8f0';const L=(a,b,x,y)=>{c.beginPath();c.moveTo(a,b);c.lineTo(x,y);c.stroke()};
+if(m=='sq'){for(let x=0;x<w;x+=g)L(x,0,x,h);for(let y=0;y<h;y+=g)L(0,y,w,y)}
+else if(m=='iso'){const dx=g*Math.sqrt(3),t=Math.tan(Math.PI/6);for(let x=0;x<w;x+=dx/2)L(x,0,x,h);for(let y=-w*t;y<h+w*t;y+=g){L(0,y,w,y+w*t);L(0,y,w,y-w*t)}}}
 function seg(c,s){c.strokeStyle=s.t=='eraser'?'#fff':s.c;c.lineWidth=s.w*DPR*(s.t=='eraser'?3:1);c.lineCap=c.lineJoin='round';const p=s.p,a=p[0],b=p[p.length-1];c.beginPath();
 if(s.t=='pen'||s.t=='eraser'){c.moveTo(a[0],a[1]);for(let i=1;i<p.length;i++){const m=[(p[i-1][0]+p[i][0])/2,(p[i-1][1]+p[i][1])/2];c.quadraticCurveTo(p[i-1][0],p[i-1][1],m[0],m[1])}c.lineTo(b[0],b[1])}
 else if(s.t=='line'){c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1])}else if(s.t=='rect'){c.rect(a[0],a[1],b[0]-a[0],b[1]-a[1])}
 else{c.ellipse((a[0]+b[0])/2,(a[1]+b[1])/2,Math.abs(b[0]-a[0])/2,Math.abs(b[1]-a[1])/2,0,0,7)}c.stroke()}
-function draw(c=cx,w=cv.width,h=cv.height,g=grid){c.fillStyle='#fff';c.fillRect(0,0,w,h);if(g)paintGrid(c,w,h);if(bg)c.drawImage(bg,0,0,w,h);strokes.forEach(s=>seg(c,s));if(cur)seg(c,cur)}
+function draw(c=cx,w=cv.width,h=cv.height,g=gm){c.fillStyle='#fff';c.fillRect(0,0,w,h);paintGrid(c,w,h,g);if(bg)c.drawImage(bg,0,0,w,h);strokes.forEach(s=>seg(c,s));if(cur)seg(c,cur)}
+let snap=true;$('#snap').onclick=()=>{snap=!snap;$('#snap').textContent='Aimant : '+(snap?'oui':'non')};
+function snapQ(a,q){const dx=q[0]-a[0],dy=q[1]-a[1],r=Math.hypot(dx,dy),A=gm=='iso'?[30,90,150,210,270,330]:[0,45,90,135,180,225,270,315];let ang=Math.atan2(dy,dx)*180/Math.PI;ang=(ang+360)%360;let best=A.reduce((b,x)=>Math.abs(((ang-x+540)%360)-180)<Math.abs(((ang-b+540)%360)-180)?x:b);best*=Math.PI/180;return[a[0]+r*Math.cos(best),a[1]+r*Math.sin(best)]}
 const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*DPR,(e.clientY-r.top)*DPR]};
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);cur={t:tool,c:col,w:+$('#sz').value,p:[pt(e)]}};
-cv.onpointermove=e=>{if(!cur)return;const q=pt(e);if(cur.t=='pen'||cur.t=='eraser')cur.p.push(q);else cur.p[1]=q;draw()};
+cv.onpointermove=e=>{if(!cur)return;const q=pt(e);if(cur.t=='pen'||cur.t=='eraser')cur.p.push(q);else cur.p[1]=cur.t=='line'&&snap?snapQ(cur.p[0],q):q;draw()};
 cv.onpointerup=cv.onpointercancel=()=>{if(cur){if(cur.p.length==1)cur.p.push([cur.p[0][0]+.1,cur.p[0][1]]);strokes.push(cur);redo=[];cur=null;draw()}};
 document.querySelectorAll('#sk [data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;document.querySelectorAll('#sk [data-t]').forEach(x=>x.classList.toggle('on',x==b))});
 document.querySelectorAll('#sk [data-c]').forEach(b=>b.onclick=()=>{col=b.dataset.c;if(tool=='eraser')document.querySelector('#sk [data-t=pen]').click()});
-$('#grid').onclick=()=>{grid=!grid;draw()};$('#undo').onclick=()=>{strokes.length&&redo.push(strokes.pop());draw()};$('#redo').onclick=()=>{redo.length&&strokes.push(redo.pop());draw()};
+$('#grid').onclick=()=>{gm={sq:'iso',iso:'none',none:'sq'}[gm];$('#grid').textContent=GM[gm];draw()};$('#undo').onclick=()=>{strokes.length&&redo.push(strokes.pop());draw()};$('#redo').onclick=()=>{redo.length&&strokes.push(redo.pop());draw()};
 $('#clr').onclick=()=>{if(confirm('Tout effacer ?')){strokes=[];redo=[];bg=null;draw()}};
 function openSk(){strokes=[];redo=[];bg=null;$('#sk').style.display='flex';if(sketch){const i=new Image();i.onload=()=>{bg=i;draw()};i.src=sketch}fit()}
 $('#draw').onclick=openSk;$('#skx').onclick=()=>$('#sk').style.display='none';
 $('#quick').onclick=()=>{show();f.name.value='Croquis '+new Date().toLocaleDateString('fr-FR');openSk()};
-$('#skok').onclick=()=>{const s=Math.min(1,1000/Math.max(cv.width,cv.height)),o=document.createElement('canvas');o.width=cv.width*s;o.height=cv.height*s;const c=o.getContext('2d');c.scale(s,s);draw(c,cv.width,cv.height,grid);
+$('#skok').onclick=()=>{const s=Math.min(1,1000/Math.max(cv.width,cv.height)),o=document.createElement('canvas');o.width=cv.width*s;o.height=cv.height*s;const c=o.getContext('2d');c.scale(s,s);draw(c,cv.width,cv.height,gm);
 sketch=o.toDataURL('image/jpeg',.8);$('#skprev').src=sketch;$('#skprev').style.display='';$('#sk').style.display='none'};
 addEventListener('resize',()=>{if($('#sk').style.display=='flex')fit()});
+
+// ---- Modeleur 3D (chargé à la demande) ----
+const M3=()=>import('./modeler.js');
+function open3(){M3().then(m=>m.open(model,d=>{model=d.shapes.length?d:null;$('#m3prev').src=model?.img||'';$('#m3prev').style.display=model?'':'none'})).catch(e=>alert('Modeleur indisponible : '+e.message))}
+$('#model').onclick=open3;$('#quick3').onclick=()=>{show();f.name.value='Modèle '+new Date().toLocaleDateString('fr-FR');open3()};
+window.stl=id=>{const n=notes.find(x=>x.id==id);M3().then(m=>m.stlFrom(n.model,n.name))};
 render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
