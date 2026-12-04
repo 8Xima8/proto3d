@@ -20,29 +20,46 @@ function rebuild(){map=[];for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;
 if(!mesh||cap<map.length){if(mesh){S.remove(mesh);mesh.dispose()}cap=Math.max(map.length,nx*ny*nz>>1,64);mesh=new T.InstancedMesh(nx*ny*nz>20000?beadLo:beadHi,mat,cap);mesh.frustumCulled=false;S.add(mesh)}
 mat.color.set(col);const sc=p*.55;map.forEach((v,n)=>{const q=pos(...v);M4.makeScale(sc,sc,sc).setPosition(q);mesh.setMatrixAt(n,M4)});mesh.count=map.length;mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();
 let tot=0;for(let n=0;n<V.length;n++)tot+=V[n];$('#sccount').textContent=tot+' billes'}
-for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)if(V[I(i,j,k)]&&exposed(i,j,k))map.push([i,j,k]);
-mesh=new T.InstancedMesh(new T.IcosahedronGeometry(p*.55,1),new T.MeshStandardMaterial({color:col,roughness:.5,flatShading:false}),Math.max(map.length,1));
 function frame(){const h=Math.max(nx,ny,nz)*p;oc.target.set(0,nz*p/2,0);const a=Math.max(1,1/(cam.aspect||1));cam.position.set(h*1.4*a,h*1.2*a,h*1.7*a)}
 // Pinceau
 function hit(e){const r=R.domElement.getBoundingClientRect(),rc=new T.Raycaster();rc.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);return rc.intersectObject(mesh)[0]}
+// Érosion : seules les billes de la surface au début du trait peuvent tomber (une couche par passage)
+let surf=null;function snapSurface(){surf=new Uint8Array(V.length);for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)if(V[I(i,j,k)]&&exposed(i,j,k))surf[I(i,j,k)]=1}
 function apply(h){const [i0,j0,k0]=map[h.instanceId];let c=[i0,j0,k0],val=0,ch=false;
 if(tool=='add'){const n=h.face.normal.clone();const d=[Math.round(n.x),-Math.round(n.z),Math.round(n.y)];c=[i0+d[0],j0+d[1],k0+d[2]];val=1}
 const b=brush-1,pts=[c];if(mirror)pts.push([nx-1-c[0],c[1],c[2]]);
-pts.forEach(([ci,cj,ck])=>{for(let k=ck-b;k<=ck+b;k++)for(let j=cj-b;j<=cj+b;j++)for(let i=ci-b;i<=ci+b;i++){if(!inb(i,j,k))continue;if((i-ci)**2+(j-cj)**2+(k-ck)**2>b*b+.5)continue;if(V[I(i,j,k)]!=val){V[I(i,j,k)]=val;ch=true}}});
+pts.forEach(([ci,cj,ck])=>{for(let k=ck-b;k<=ck+b;k++)for(let j=cj-b;j<=cj+b;j++)for(let i=ci-b;i<=ci+b;i++){if(!inb(i,j,k))continue;if((i-ci)**2+(j-cj)**2+(k-ck)**2>b*b+.5)continue;const n=I(i,j,k);
+if(val==0){if(V[n]&&surf&&surf[n]){V[n]=0;ch=true}}else if(!V[n]){V[n]=1;ch=true}}});
 if(ch)dirty=true}
-let painting=false,last=0,lp=null,t0=0,fingers=new Set();
-let dirty=false;function paintAt(x,y){const h=hit({clientX:x,clientY:y});if(h){apply(h);if(dirty){dirty=false;rebuild()}}}
-R.domElement.addEventListener('pointerdown',e=>{fingers.add(e.pointerId);if(fingers.size>1){if(painting&&e.timeStamp-t0<600&&undo.length){V=undo.pop();rebuild()}painting=false;return}
-if(tool=='orbit')return;undo.push(V.slice());if(undo.length>30)undo.shift();painting=true;t0=e.timeStamp;lp=[e.clientX,e.clientY];paintAt(...lp)});
-R.domElement.addEventListener('pointermove',e=>{if(!painting||fingers.size>1)return;const t=performance.now();if(t-last<30)return;last=t;
-const d=Math.hypot(e.clientX-lp[0],e.clientY-lp[1]),st=Math.max(1,Math.ceil(d/12));for(let n=1;n<=st;n++)paintAt(lp[0]+(e.clientX-lp[0])*n/st,lp[1]+(e.clientY-lp[1])*n/st);lp=[e.clientX,e.clientY]});
-const up=e=>{fingers.delete(e.pointerId);if(!fingers.size)painting=false};['pointerup','pointercancel','lostpointercapture'].forEach(t=>R.domElement.addEventListener(t,up));
+// Gravité : les billes non reliées au plateau (couche du bas) par une face tombent
+const fall=[];let fallMesh=null;const FALLMAX=4000;
+function gravity(){const seen=new Uint8Array(V.length),q=new Int32Array(V.length);let h=0,t=0;
+for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const n=I(i,j,0);if(V[n]){seen[n]=1;q[t++]=n}}
+const sxy=nx*ny;while(h<t){const n=q[h++],i=n%nx,j=((n/nx)|0)%ny,k=(n/sxy)|0;
+const nb=[i>0?n-1:-1,i<nx-1?n+1:-1,j>0?n-nx:-1,j<ny-1?n+nx:-1,k>0?n-sxy:-1,k<nz-1?n+sxy:-1];for(const m of nb)if(m>=0&&V[m]&&!seen[m]){seen[m]=1;q[t++]=m}}
+let any=false;for(let n=0;n<V.length;n++)if(V[n]&&!seen[n]){V[n]=0;any=true;if(fall.length<FALLMAX){const i=n%nx,j=((n/nx)|0)%ny,k=(n/sxy)|0;
+fall.push({p:pos(i,j,k),v:new T.Vector3((Math.random()-.5)*20,Math.random()*15,(Math.random()-.5)*20),t:0})}}return any}
+function stepFall(dt){if(!fall.length){if(fallMesh)fallMesh.count=0;return}
+if(!fallMesh||fallMesh.userData.cap<fall.length){if(fallMesh){S.remove(fallMesh);fallMesh.dispose()}fallMesh=new T.InstancedMesh(beadHi,mat,FALLMAX);fallMesh.userData.cap=FALLMAX;fallMesh.frustumCulled=false;S.add(fallMesh)}
+const r=p*.55;for(let n=fall.length-1;n>=0;n--){const f=fall[n];f.t+=dt;f.v.y-=600*dt;f.p.addScaledVector(f.v,dt);if(f.p.y<r){f.p.y=r;f.v.y*=-.35;f.v.x*=.8;f.v.z*=.8}if(f.t>1.6)fall.splice(n,1)}
+fall.forEach((f,n)=>{const s=r*Math.max(0,Math.min(1,(1.6-f.t)/.5));M4.makeScale(s,s,s).setPosition(f.p);fallMesh.setMatrixAt(n,M4)});fallMesh.count=fall.length;fallMesh.instanceMatrix.needsUpdate=true}
+let painting=false,last=0,lp=null,sp=null,t0=0,fingers=new Set(),lazy=14;
+let dirty=false;function paintAt(x,y){const h=hit({clientX:x,clientY:y});if(h){apply(h);if(dirty){dirty=false;if(tool=='erode')gravity();rebuild()}}}
+function stroke(a,b){const d=Math.hypot(b[0]-a[0],b[1]-a[1]),st=Math.max(1,Math.ceil(d/8));for(let n=1;n<=st;n++)paintAt(a[0]+(b[0]-a[0])*n/st,a[1]+(b[1]-a[1])*n/st)}
+R.domElement.addEventListener('pointerdown',e=>{fingers.add(e.pointerId);if(fingers.size>1){if(painting&&e.timeStamp-t0<600&&undo.length){V=undo.pop();fall.length=0;rebuild()}painting=false;return}
+if(tool=='orbit')return;undo.push(V.slice());if(undo.length>30)undo.shift();snapSurface();painting=true;t0=e.timeStamp;sp=[e.clientX,e.clientY];lp=sp.slice();paintAt(...sp)});
+// Lissage « pinceau paresseux » : le point de travail suit le doigt à distance fixe, ce qui gomme les tremblements
+R.domElement.addEventListener('pointermove',e=>{if(!painting||fingers.size>1)return;const raw=[e.clientX,e.clientY];
+if(lazy){const dx=raw[0]-sp[0],dy=raw[1]-sp[1],d=Math.hypot(dx,dy);if(d>lazy){const k=(d-lazy)/d;sp=[sp[0]+dx*k,sp[1]+dy*k]}}else sp=raw;
+const t=performance.now();if(t-last<30)return;last=t;stroke(lp,sp);lp=sp.slice()});
+const up=e=>{fingers.delete(e.pointerId);if(!fingers.size){if(painting&&lp&&sp)stroke(lp,sp);painting=false;surf=null}};['pointerup','pointercancel'].forEach(t=>R.domElement.addEventListener(t,up));
 function setTool(t){tool=t;document.querySelectorAll('#sc [data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool==t));
 if(t=='orbit'){oc.touches.ONE=T.TOUCH.ROTATE;oc.mouseButtons.LEFT=T.MOUSE.ROTATE}else{oc.touches.ONE=null;oc.mouseButtons.LEFT=null}}
 document.querySelectorAll('#sc [data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
 document.querySelectorAll('#sc [data-brush]').forEach(b=>b.onclick=()=>{brush=+b.dataset.brush;document.querySelectorAll('#sc [data-brush]').forEach(x=>x.classList.toggle('on',x==b))});
+$('#sclazy').onclick=()=>{lazy={0:14,14:30,30:0}[lazy];$('#sclazy').textContent='Lissage : '+{0:'non',14:'doux',30:'fort'}[lazy]};
 $('#scmirror').onclick=()=>{mirror=!mirror;$('#scmirror').textContent='Miroir X : '+(mirror?'oui':'non')};
-$('#scundo').onclick=()=>{if(undo.length){V=undo.pop();rebuild()}};
+$('#scundo').onclick=()=>{if(undo.length){V=undo.pop();fall.length=0;rebuild()}};
 $('#sccol').oninput=e=>{col=e.target.value;mat.color.set(col)};
 $('#scparams').onclick=()=>{const q=$('#scp');q.style.display=q.style.display=='grid'?'none':'grid';size()};
 $('#scnew').onclick=()=>{if(!confirm('Recréer le bloc ? Les modifications seront perdues.'))return;nx=lim($('#sc_nx').value);ny=lim($('#sc_ny').value);nz=lim($('#sc_nz').value);p=Math.max(.4,+$('#sc_p').value||2);undo=[];block($('#sc_shape').value);rebuild();frame();$('#scp').style.display='none';size()};
@@ -71,7 +88,7 @@ $('#scok').onclick=()=>{const d={nx,ny,nz,p,c:col,v:pack(),img:thumb()};close();
 $('#scx').onclick=()=>close();
 function size(){const r=wrap.getBoundingClientRect();if(!r.width||!r.height)return;R.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix()}
 new ResizeObserver(size).observe(wrap);
-function loop(){if(!run)return;if(dirty){dirty=false;rebuild()}oc.update();R.render(S,cam);requestAnimationFrame(loop)}
+let lt=performance.now();function loop(){if(!run)return;const now=performance.now(),dt=Math.min(.05,(now-lt)/1000);lt=now;stepFall(dt);oc.update();R.render(S,cam);requestAnimationFrame(loop)}
 function close(back){run=false;$('#sc').style.display='none';if(!back&&history.state?.sc)history.back()}
 addEventListener('popstate',()=>{if($('#sc').style.display=='flex')close(true)});
 function load(d){nx=d?.nx||16;ny=d?.ny||16;nz=d?.nz||16;p=d?.p||3;col=d?.c||'#f97316';$('#sccol').value=col;reset();V=d?.v?unpack(d.v,nx*ny*nz):null;if(!V)block('cube');
